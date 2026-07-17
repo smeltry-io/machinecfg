@@ -79,7 +79,7 @@ func init() {
 // de log) et via slog pour les pipelines de logs structurés, puis termine avec
 // le code de sortie 1.
 func fatalExit(msg string, args ...any) {
-	fmt.Fprintln(os.Stderr, "Error:", msg)
+	fmt.Fprintln(os.Stderr, "Error:", msg, args)
 	slog.Error(msg, args...)
 	os.Exit(1)
 }
