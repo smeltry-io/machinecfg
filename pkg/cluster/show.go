@@ -39,13 +39,19 @@ func Show(
 	tenants []string,
 ) ([]ClusterRow, error) {
 	if len(tenants) > 0 && tenants[0] != "" {
-		for _, slug := range tenants {
-			result, _, err := netboxClient.TenancyAPI.TenancyTenantsList(ctx).Slug([]string{slug}).Execute()
-			if err != nil {
-				return nil, fmt.Errorf("cannot verify tenant %q in NetBox: %w", slug, err)
+		result, _, err := netboxClient.TenancyAPI.TenancyTenantsList(ctx).Slug(tenants).Execute()
+		if err != nil {
+			return nil, fmt.Errorf("cannot verify tenants in NetBox: %w", err)
+		}
+		if int(result.Count) < len(tenants) {
+			found := make(map[string]struct{}, result.Count)
+			for _, t := range result.Results {
+				found[t.Slug] = struct{}{}
 			}
-			if result.Count == 0 {
-				return nil, fmt.Errorf("tenant %q not found in NetBox", slug)
+			for _, slug := range tenants {
+				if _, ok := found[slug]; !ok {
+					return nil, fmt.Errorf("tenant %q not found in NetBox", slug)
+				}
 			}
 		}
 	}

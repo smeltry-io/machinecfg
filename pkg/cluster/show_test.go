@@ -261,62 +261,38 @@ func TestShow_TailscaleAddress(t *testing.T) {
 func newShowServerWithTenants(t *testing.T, clusterID int, clusterName, statusValue string, deviceNames []string, knownTenants []string) *httptest.Server {
 	t.Helper()
 
+	known := make(map[string]struct{}, len(knownTenants))
+	for _, kt := range knownTenants {
+		known[kt] = struct{}{}
+	}
+
+	srv := newShowServer(t, clusterID, clusterName, statusValue, deviceNames)
+
+	// The tenant handler must be registered on the same mux, but httptest.Server
+	// is already started by newShowServer. We rebuild from scratch to add the
+	// extra route before starting.
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/api/tenancy/tenants/", func(w http.ResponseWriter, r *http.Request) {
-		slug := r.URL.Query().Get("slug")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		for _, kt := range knownTenants {
-			if kt == slug {
-				tenant := map[string]any{"id": 1, "url": "...", "display": kt, "name": kt, "slug": kt}
-				b, _ := json.Marshal(map[string]any{"count": 1, "next": nil, "previous": nil, "results": []any{tenant}})
-				_, _ = w.Write(b)
-				return
+		var results []any
+		for _, slug := range r.URL.Query()["slug"] {
+			if _, ok := known[slug]; ok {
+				results = append(results, map[string]any{"id": 1, "url": "...", "display": slug, "name": slug, "slug": slug})
 			}
 		}
-		b, _ := json.Marshal(map[string]any{"count": 0, "next": nil, "previous": nil, "results": []any{}})
+		b, _ := json.Marshal(map[string]any{"count": len(results), "next": nil, "previous": nil, "results": results})
 		_, _ = w.Write(b)
 	})
 
-	mux.HandleFunc("/api/virtualization/clusters/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		results := []map[string]any{
-			{
-				"id":      clusterID,
-				"url":     "http://localhost/api/virtualization/clusters/",
-				"display": clusterName,
-				"name":    clusterName,
-				"type":    map[string]any{"id": 1, "url": "...", "display": "Managed Kubernetes", "name": "Managed Kubernetes", "slug": "managed-kubernetes"},
-				"status":  clusterStatusJSON(statusValue),
-			},
-		}
-		b, _ := json.Marshal(map[string]any{"count": 1, "next": nil, "previous": nil, "results": results})
-		_, _ = w.Write(b)
-	})
+	// Delegate all other routes to the base server's handler.
+	mux.Handle("/", srv.Config.Handler)
 
-	mux.HandleFunc("/api/dcim/devices/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		devices := make([]map[string]any, 0, len(deviceNames))
-		for i, n := range deviceNames {
-			devices = append(devices, deviceJSON(i+1, n))
-		}
-		b, _ := json.Marshal(map[string]any{"count": len(devices), "next": nil, "previous": nil, "results": devices})
-		_, _ = w.Write(b)
-	})
-
-	mux.HandleFunc("/api/virtualization/virtual-machines/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		b, _ := json.Marshal(map[string]any{"count": 0, "next": nil, "previous": nil, "results": []any{}})
-		_, _ = w.Write(b)
-	})
-
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	return srv
+	srv.Close()
+	newSrv := httptest.NewServer(mux)
+	t.Cleanup(newSrv.Close)
+	return newSrv
 }
 
 // TestShow_UnknownTenantReturnsError verifies that Show returns an error when a
