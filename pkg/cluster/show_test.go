@@ -156,7 +156,7 @@ func TestShow_HappyPath(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "active", []string{"node1", "node2"})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 
@@ -176,7 +176,7 @@ func TestShow_CAPINotFound(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "active", []string{"node1"})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 
@@ -195,7 +195,7 @@ func TestShow_CAPINotReady(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "staging", []string{})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 
@@ -218,7 +218,7 @@ func TestShow_NoNetboxClusters(t *testing.T) {
 
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{"nonexistent"})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{"nonexistent"}, nil)
 	require.NoError(t, err)
 	assert.Empty(t, rows)
 }
@@ -231,7 +231,7 @@ func TestShow_NoDevices(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "active", []string{})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 
@@ -251,9 +251,76 @@ func TestShow_TailscaleAddress(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "active", []string{})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
+}
+
+// newShowServerWithTenants extends newShowServer with a /api/tenancy/tenants/ handler.
+// knownTenants controls which tenant slugs are considered valid by the mock.
+func newShowServerWithTenants(t *testing.T, clusterID int, clusterName, statusValue string, deviceNames []string, knownTenants []string) *httptest.Server {
+	t.Helper()
+
+	known := make(map[string]struct{}, len(knownTenants))
+	for _, kt := range knownTenants {
+		known[kt] = struct{}{}
+	}
+
+	srv := newShowServer(t, clusterID, clusterName, statusValue, deviceNames)
+
+	// The tenant handler must be registered on the same mux, but httptest.Server
+	// is already started by newShowServer. We rebuild from scratch to add the
+	// extra route before starting.
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/api/tenancy/tenants/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		var results []any
+		for _, slug := range r.URL.Query()["slug"] {
+			if _, ok := known[slug]; ok {
+				results = append(results, map[string]any{"id": 1, "url": "...", "display": slug, "name": slug, "slug": slug})
+			}
+		}
+		b, _ := json.Marshal(map[string]any{"count": len(results), "next": nil, "previous": nil, "results": results})
+		_, _ = w.Write(b)
+	})
+
+	// Delegate all other routes to the base server's handler.
+	mux.Handle("/", srv.Config.Handler)
+
+	srv.Close()
+	newSrv := httptest.NewServer(mux)
+	t.Cleanup(newSrv.Close)
+	return newSrv
+}
+
+// TestShow_UnknownTenantReturnsError verifies that Show returns an error when a
+// provided tenant does not exist in NetBox.
+func TestShow_UnknownTenantReturnsError(t *testing.T) {
+	k8sClient := fake.NewClientBuilder().Build()
+
+	srv := newShowServerWithTenants(t, 1, testClusterName, "active", nil, []string{"acme"})
+	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
+
+	_, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, nil, []string{"toto"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "toto")
+}
+
+// TestShow_KnownTenantReturnsFilteredClusters verifies that Show returns clusters
+// when the provided tenant exists in NetBox.
+func TestShow_KnownTenantReturnsFilteredClusters(t *testing.T) {
+	capiCluster := makeCAPIClusterWithStatus(testClusterName, testNamespace, "192.168.1.100", "True")
+	k8sClient := fake.NewClientBuilder().WithObjects(capiCluster).Build()
+
+	srv := newShowServerWithTenants(t, 1, testClusterName, "active", []string{"node1"}, []string{"acme"})
+	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
+
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, nil, []string{"acme"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, testClusterName, rows[0].Name)
 }
 
 // TestShow_NoTailscaleExposure verifies that a cluster without Tailscale annotations
@@ -265,7 +332,7 @@ func TestShow_NoTailscaleExposure(t *testing.T) {
 	srv := newShowServer(t, 1, testClusterName, "active", []string{})
 	netboxClient := netbox.NewAPIClientFor(srv.URL, "fake-token")
 
-	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName})
+	rows, err := cluster.Show(k8sClient, context.Background(), testNamespace, netboxClient, []string{testClusterName}, nil)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 }

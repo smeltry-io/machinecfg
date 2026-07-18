@@ -75,11 +75,14 @@ func init() {
 	rootCmd.PersistentFlags().StringP("kubeconfig", "", "", "Path to kubeconfig file (overrides KUBECONFIG env var)")
 }
 
-// fatalExit écrit l'erreur sur stderr (toujours visible, quel que soit le mode
-// de log) et via slog pour les pipelines de logs structurés, puis termine avec
-// le code de sortie 1.
+// fatalExit writes the error to stderr (always visible regardless of log mode)
+// and via slog for structured logging pipelines, then exits with code 1.
 func fatalExit(msg string, args ...any) {
-	fmt.Fprintln(os.Stderr, "Error:", msg)
+	fmt.Fprintf(os.Stderr, "Error: %s", msg)
+	for i := 0; i+1 < len(args); i += 2 {
+		fmt.Fprintf(os.Stderr, " %v=%v", args[i], args[i+1])
+	}
+	fmt.Fprintln(os.Stderr)
 	slog.Error(msg, args...)
 	os.Exit(1)
 }

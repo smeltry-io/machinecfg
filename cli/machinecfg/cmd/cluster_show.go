@@ -55,6 +55,7 @@ between the two systems are immediately visible.`,
 			namespace,
 			netboxClient,
 			rootArguments.Filters.Clusters,
+			rootArguments.Filters.Tenants,
 		)
 		if err != nil {
 			fatalExit("failed to show clusters", "func", "clusterShowCmd", "error", err.Error())

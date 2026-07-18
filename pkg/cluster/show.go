@@ -25,20 +25,43 @@ type ClusterRow struct {
 	Devices      []string `json:"devices,omitempty"`
 }
 
-// Show lists NetBox virtualization clusters (filtered by clusterNames when non-empty)
+// Show lists NetBox virtualization clusters (filtered by clusterNames and tenants when non-empty)
 // and enriches each row with data from the corresponding CAPI Cluster object in
 // Kubernetes. Missing data on either side is represented by empty fields so that
 // the caller can render a full unified view regardless.
+// Returns an error if any provided tenant does not exist in NetBox.
 func Show(
 	k8sClient client.Client,
 	ctx context.Context,
 	namespace string,
 	netboxClient *netbox.APIClient,
 	clusterNames []string,
+	tenants []string,
 ) ([]ClusterRow, error) {
+	if len(tenants) > 0 && tenants[0] != "" {
+		result, _, err := netboxClient.TenancyAPI.TenancyTenantsList(ctx).Slug(tenants).Execute()
+		if err != nil {
+			return nil, fmt.Errorf("cannot verify tenants in NetBox: %w", err)
+		}
+		if int(result.Count) < len(tenants) {
+			found := make(map[string]struct{}, result.Count)
+			for _, t := range result.Results {
+				found[t.Slug] = struct{}{}
+			}
+			for _, slug := range tenants {
+				if _, ok := found[slug]; !ok {
+					return nil, fmt.Errorf("tenant %q not found in NetBox", slug)
+				}
+			}
+		}
+	}
+
 	req := netboxClient.VirtualizationAPI.VirtualizationClustersList(ctx)
 	if len(clusterNames) > 0 && clusterNames[0] != "" {
 		req = req.Name(clusterNames)
+	}
+	if len(tenants) > 0 && tenants[0] != "" {
+		req = req.Tenant(tenants)
 	}
 
 	netboxClusters, _, err := req.Execute()
