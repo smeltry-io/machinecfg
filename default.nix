@@ -1,6 +1,6 @@
 {
     pkgs ? import <nixpkgs> {},
-    version ? "unstable",
+    version ? "26.11",
     tag ? "latest"
 }:
 let
@@ -36,7 +36,7 @@ let
   };
 
 
-  machinecfg-package = pkgs.buildGo125Module {
+  machinecfg-package = pkgs.buildGoModule {
     pname = "machinecfg";
     version = "${version}";
     meta = meta;
@@ -51,7 +51,7 @@ let
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  machinecfg-controller-kubernetes-updater-package = pkgs.buildGo125Module {
+  machinecfg-controller-kubernetes-updater-package = pkgs.buildGoModule {
     pname = "machinecfg-controller-kubernetes-updater";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -65,7 +65,7 @@ let
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  seed-authentik-package = pkgs.buildGo125Module {
+  seed-authentik-package = pkgs.buildGoModule {
     pname = "seed-authentik";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -78,7 +78,7 @@ let
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  seed-netbox-package = pkgs.buildGo125Module {
+  seed-netbox-package = pkgs.buildGoModule {
     pname = "seed-netbox";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -91,7 +91,7 @@ let
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  machinecfg-controller-netbox-updater-package = pkgs.buildGo125Module {
+  machinecfg-controller-netbox-updater-package = pkgs.buildGoModule {
     pname = "machinecfg-controller-netbox-updater";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
