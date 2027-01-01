@@ -17,6 +17,8 @@ nix-build -A machinecfg-oci -o machinecfg.tar.gz
 nix-build -A machinecfg-oci-sbom -o machinecfg-oci-sbom
 ```
 
+Each SBOM directory contains a CycloneDX file (`.cdx.json`) and an SPDX file (`.spdx.json`). They list the Go modules of the binary and the Nix packages of the image.
+
 `default.nix` pins nixpkgs to a commit of `nixos-26.11`. To build with your own channel instead, add `--arg pkgs 'import <nixpkgs> {}'`.
 
 ## ⚙️ Configuration
