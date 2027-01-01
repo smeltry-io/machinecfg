@@ -17,6 +17,8 @@ nix-build -A machinecfg-oci -o machinecfg.tar.gz
 nix-build -A machinecfg-oci-sbom -o machinecfg-oci-sbom
 ```
 
+`default.nix` pins nixpkgs to a commit of `nixos-26.11`. To build with your own channel instead, add `--arg pkgs 'import <nixpkgs> {}'`.
+
 ## ⚙️ Configuration
 
 ### NetBox credentials
