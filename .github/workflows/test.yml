@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -38,7 +39,8 @@ jobs:
       - uses: cachix/install-nix-action@v32
       - name: Build OCI images, Helm packages and tooling
         run: |
-          nix-build --no-out-link \
+          # One build at a time: parallel Go builds may exhaust the runner's memory.
+          nix-build --no-out-link --max-jobs 1 \
             -A machinecfg-oci \
             -A machinecfg-controller-netbox-updater-oci \
             -A machinecfg-controller-kubernetes-updater-oci \
