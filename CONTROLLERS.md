@@ -27,6 +27,8 @@ nix-build -A machinecfg-controller-netbox-updater-helm     -o machinecfg-control
 nix-build -A machinecfg-controller-kubernetes-updater-helm -o machinecfg-controller-kubernetes-updater-helm
 ```
 
+Each SBOM directory contains a CycloneDX file (`.cdx.json`) and an SPDX file (`.spdx.json`). They list the Go modules of the binary and the Nix packages of the image.
+
 `default.nix` pins nixpkgs to a commit of `nixos-26.11`. To build with your own channel instead, add `--arg pkgs 'import <nixpkgs> {}'`.
 
 ### Deploying with Kustomize

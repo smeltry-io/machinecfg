@@ -16,15 +16,31 @@ let
     maintainers = with pkgs.lib.maintainers; [ mgrzybek ];
   };
 
-  # Generates a CycloneDX SBOM from the Nix closure of a package.
-  # sbomnix traverses the Nix store graph directly — more accurate than
-  # filesystem scanners (syft) for Nix-built binaries.
-  mkSbom = name: pkg: pkgs.runCommand "${name}-sbom" {
-    nativeBuildInputs = [ pkgs.sbomnix ];
+  # Generates CycloneDX and SPDX SBOMs with syft.
+  # Go modules are linked statically, so they are absent from the Nix closure:
+  # syft reads them from the build info embedded in the binaries.
+  mkSbomFrom = prepare: source: name: pkgs.runCommand "${name}-sbom" {
+    nativeBuildInputs = [ pkgs.syft ];
   } ''
+    export HOME=$TMPDIR
+    export SYFT_CHECK_FOR_APP_UPDATE=false
     mkdir -p $out
-    sbomnix --buildtime --cdx=$out/${name}.cdx.json --spdx=$out/${name}.spdx.json --csv=$out/${name}.csv ${pkg}
+    ${prepare}
+    # Nix runs builders on a pseudo-terminal, where syft's interactive display
+    # exits with status 0 without writing the SBOM: -v selects plain logs.
+    syft scan ${source} -v \
+      --source-name ${name} --source-version ${version} \
+      -o cyclonedx-json=$out/${name}.cdx.json \
+      -o spdx-json=$out/${name}.spdx.json
+
+    # Fail rather than publish an SBOM without the Go modules.
+    grep -q 'pkg:golang/stdlib@' $out/${name}.cdx.json
+    grep -q 'pkg:golang/stdlib@' $out/${name}.spdx.json
   '';
+
+  mkSbom = name: pkg: mkSbomFrom "" "dir:${pkg}" name;
+  mkOciSbom = name: image:
+    mkSbomFrom "gunzip -c ${image} > image.tar" "docker-archive:image.tar" name;
 
   # Generates a Helm package
   mkHelm = name: version: pkgs.stdenv.mkDerivation {
@@ -170,9 +186,9 @@ in rec {
   machinecfg-controller-kubernetes-updater-sbom = mkSbom "machinecfg-controller-kubernetes-updater" machinecfg-controller-kubernetes-updater-package;
 
   # SBOMs: oci images
-  machinecfg-oci-sbom = mkSbom "machinecfg-oci" machinecfg-oci;
-  machinecfg-controller-netbox-updater-oci-sbom = mkSbom "machinecfg-controller-netbox-updater-oci" machinecfg-controller-netbox-updater-oci;
-  machinecfg-controller-kubernetes-updater-oci-sbom = mkSbom "machinecfg-controller-kubernetes-updater-oci" machinecfg-controller-kubernetes-updater-oci;
+  machinecfg-oci-sbom = mkOciSbom "machinecfg-oci" machinecfg-oci;
+  machinecfg-controller-netbox-updater-oci-sbom = mkOciSbom "machinecfg-controller-netbox-updater-oci" machinecfg-controller-netbox-updater-oci;
+  machinecfg-controller-kubernetes-updater-oci-sbom = mkOciSbom "machinecfg-controller-kubernetes-updater-oci" machinecfg-controller-kubernetes-updater-oci;
 
   # Helm charts
   machinecfg-controller-netbox-updater-helm = mkHelm "machinecfg-controller-netbox-updater" "0.1.0";

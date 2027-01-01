@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/install-nix-action@v32
-      - name: Build OCI images, Helm packages and tooling
+      - name: Build OCI images, Helm packages, tooling and SBOMs
         run: |
           # One build at a time: parallel Go builds may exhaust the runner's memory.
           nix-build --no-out-link --max-jobs 1 \
@@ -47,4 +47,12 @@ jobs:
             -A machinecfg-controller-netbox-updater-helm \
             -A machinecfg-controller-kubernetes-updater-helm \
             -A seed-authentik \
-            -A seed-netbox
+            -A seed-netbox \
+            -A machinecfg-sbom \
+            -A machinecfg-controller-netbox-updater-sbom \
+            -A machinecfg-controller-kubernetes-updater-sbom \
+            -A machinecfg-oci-sbom \
+            -A machinecfg-controller-netbox-updater-oci-sbom \
+            -A machinecfg-controller-kubernetes-updater-oci-sbom \
+            -A seed-authentik-sbom \
+            -A seed-netbox-sbom
