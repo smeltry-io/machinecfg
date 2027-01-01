@@ -1,5 +1,10 @@
 {
-    pkgs ? import <nixpkgs> {},
+    # nixpkgs is pinned to a commit of the nixos-26.11 branch, for reproducible builds.
+    pkgs ? import (fetchTarball {
+      url = "https://github.com/NixOS/nixpkgs/archive/02a9f7a576edafdffba565cbfd9fabf5996e88f6.tar.gz";
+      sha256 = "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=";
+    }) {},
+    # Version of the machinecfg packages, not of nixpkgs.
     version ? "unstable",
     tag ? "latest"
 }:
@@ -36,7 +41,7 @@ let
   };
 
 
-  machinecfg-package = pkgs.buildGo125Module {
+  machinecfg-package = pkgs.buildGoModule {
     pname = "machinecfg";
     version = "${version}";
     meta = meta;
@@ -46,12 +51,13 @@ let
     subPackages = [ "cli/machinecfg" ];
 
     # Static binary, stripped for minimal image size.
-    buildFlagsArray = [ "-ldflags" "-s -w" ];
+    env.CGO_ENABLED = "0";
+    ldflags = [ "-s" "-w" ];
 
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  machinecfg-controller-kubernetes-updater-package = pkgs.buildGo125Module {
+  machinecfg-controller-kubernetes-updater-package = pkgs.buildGoModule {
     pname = "machinecfg-controller-kubernetes-updater";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -60,12 +66,13 @@ let
     subPackages = [ "controllers/controller-kubernetes-updater" ];
 
     # Static binary, stripped for minimal image size.
-    buildFlagsArray = [ "-ldflags" "-s -w" ];
+    env.CGO_ENABLED = "0";
+    ldflags = [ "-s" "-w" ];
 
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  seed-authentik-package = pkgs.buildGo125Module {
+  seed-authentik-package = pkgs.buildGoModule {
     pname = "seed-authentik";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -73,12 +80,13 @@ let
 
     subPackages = [ "tooling/seed-authentik" ];
 
-    buildFlagsArray = [ "-ldflags" "-s -w" ];
+    env.CGO_ENABLED = "0";
+    ldflags = [ "-s" "-w" ];
 
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  seed-netbox-package = pkgs.buildGo125Module {
+  seed-netbox-package = pkgs.buildGoModule {
     pname = "seed-netbox";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -86,12 +94,13 @@ let
 
     subPackages = [ "tooling/seed-netbox" ];
 
-    buildFlagsArray = [ "-ldflags" "-s -w" ];
+    env.CGO_ENABLED = "0";
+    ldflags = [ "-s" "-w" ];
 
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };
 
-  machinecfg-controller-netbox-updater-package = pkgs.buildGo125Module {
+  machinecfg-controller-netbox-updater-package = pkgs.buildGoModule {
     pname = "machinecfg-controller-netbox-updater";
     version = "${version}";
     src = pkgs.lib.cleanSource ./.;
@@ -100,7 +109,8 @@ let
     subPackages = [ "controllers/controller-netbox-updater" ];
 
     # Static binary, stripped for minimal image size.
-    buildFlagsArray = [ "-ldflags" "-s -w" ];
+    env.CGO_ENABLED = "0";
+    ldflags = [ "-s" "-w" ];
 
     vendorHash = "sha256-1N/Tvj4VUhpFK+hZCKi30xk2CoGHkpF40Pt5b3nxQq0=";
   };

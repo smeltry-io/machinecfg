@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -18,10 +19,32 @@ jobs:
 
   unit:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Minimum version (go.mod), then the version used by default.nix.
+        go-version: ["1.25.x", "1.27.x"]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
+          go-version: ${{ matrix.go-version }}
       - name: Run unit tests
         run: go test ./...
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v32
+      - name: Build OCI images, Helm packages and tooling
+        run: |
+          # One build at a time: parallel Go builds may exhaust the runner's memory.
+          nix-build --no-out-link --max-jobs 1 \
+            -A machinecfg-oci \
+            -A machinecfg-controller-netbox-updater-oci \
+            -A machinecfg-controller-kubernetes-updater-oci \
+            -A machinecfg-controller-netbox-updater-helm \
+            -A machinecfg-controller-kubernetes-updater-helm \
+            -A seed-authentik \
+            -A seed-netbox

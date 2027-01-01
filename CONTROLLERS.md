@@ -27,6 +27,8 @@ nix-build -A machinecfg-controller-netbox-updater-helm     -o machinecfg-control
 nix-build -A machinecfg-controller-kubernetes-updater-helm -o machinecfg-controller-kubernetes-updater-helm
 ```
 
+`default.nix` pins nixpkgs to a commit of `nixos-26.11`. To build with your own channel instead, add `--arg pkgs 'import <nixpkgs> {}'`.
+
 ### Deploying with Kustomize
 
 The `config/` directory contains ready-to-use Kustomize bases for both controllers. The default namespace is `machinecfg-system`.
